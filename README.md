@@ -77,16 +77,17 @@ The steps call [pipelines/bin/liquibase](pipelines/bin/liquibase), a small wrapp
 
 Create three GitHub environments under Settings → Environments, named `dev`, `qa` and `prod`. For each one:
 
-1. Run [Bootstrap database](#bootstrapping-a-database) against it, so the database and owner role exist.
-2. Add these **environment secrets**:
+1. Add these **environment secrets**:
 
    | Secret | Purpose |
    |---|---|
    | `DB_HOST` | Hostname of that environment's Postgres instance |
    | `DB_PORT` | Port (optional, defaults to `5432`) |
    | `DB_OWNER_PASSWORD` | Password of the owner role Liquibase connects as |
+   | `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | An admin login, used only by Bootstrap database in the next step |
 
-3. Optionally add **environment variables** `DB_NAME` and `DB_USER`, if they aren't `app_db` and `app_user`.
+2. Optionally add **environment variables** `DB_NAME` and `DB_USER`, if they aren't `app_db` and `app_user`. Bootstrap database and Deploy schema both read them.
+3. Run [Bootstrap database](#bootstrapping-a-database) with target `instance` and that environment, so the database and owner role exist.
 
 For `prod`, also tick **Required reviewers** and add the people who approve production changes. The pipeline then pauses before Deploy to prod until one of them approves it in the run page. You can do the same for `qa`.
 
@@ -222,27 +223,29 @@ Step-by-step instructions, with a worked example, are in [docs/README.md](docs/R
 
 ## Bootstrapping a database
 
-The [Bootstrap database](.github/workflows/bootstrap-database.yml) workflow uses Liquibase to create a login role and an application database owned by that role. It connects to the instance's `postgres` maintenance database and runs [infra/postgres/changelog.yaml](infra/postgres/changelog.yaml). Both changes are skipped if the role or database already exists, so the workflow is safe to rerun.
+The [Bootstrap database](.github/workflows/bootstrap-database.yml) workflow uses Liquibase to create a login role and an application database owned by that role. Run it once for each environment (`dev`, `qa`, `prod`) before that environment's first Deploy schema run. It connects to the instance's `postgres` maintenance database as an admin and runs [infra/postgres/changelog.yaml](infra/postgres/changelog.yaml). Both changes are skipped if the role or database already exists, so the workflow is safe to rerun.
 
-| Trigger | What it does |
+| Trigger | What runs |
 |---|---|
-| Pull request touching `infra/postgres/` | Runs the changelog twice against a throwaway Postgres 16 container and checks that the role owns the database |
-| Manual run with target `ephemeral` (default) | Same as a pull request, using the database and owner names you enter. No secrets needed |
-| Manual run with target `instance` | Runs the changelog against the instance for the chosen GitHub environment |
+| Pull request touching `infra/postgres/` | **Test in ephemeral environment**: 1. Initialize ephemeral test environment, 2. Set up Liquibase, 3. Create role and database, 4. Run again: must change nothing, 5. Check the role owns the database |
+| Manual run with target `ephemeral` (default) | Same as a pull request. No secrets needed |
+| Manual run with target `instance` | **Bootstrap &lt;environment&gt;**: 1. Create role and database on the chosen environment's instance, 2. Check the role owns the database |
 
-Manual runs start from Actions → Bootstrap database → Run workflow.
+Manual runs start from Actions → Bootstrap database → Run workflow, where you pick the target and the environment.
+
+The database and owner names come from the environment's `DB_NAME` and `DB_USER` variables (default `app_db` and `app_user`). These are the same variables [Deploy schema](#setting-up-dev-qa-and-prod) connects with, so the two always agree.
 
 ### Setup for `instance` runs
 
-Create a GitHub environment (e.g. `dev`) under Settings → Environments and add these secrets:
+The environment needs the secrets Deploy schema uses, plus an admin login to create the role and database:
 
 | Secret | Purpose |
 |---|---|
 | `DB_HOST` | Hostname of the Postgres instance |
 | `DB_PORT` | Port (optional, defaults to `5432`) |
-| `DB_ADMIN_USER` | Existing role Liquibase connects as; needs `CREATEROLE` and `CREATEDB` (or superuser) |
-| `DB_ADMIN_PASSWORD` | Password for `DB_ADMIN_USER` |
-| `DB_OWNER_PASSWORD` | Password given to the new owner role |
+| `DB_ADMIN_USER` | Existing role Liquibase connects as; needs `CREATEROLE` and `CREATEDB` (or superuser). Only Bootstrap database uses it |
+| `DB_ADMIN_PASSWORD` | Password for `DB_ADMIN_USER`. Only Bootstrap database uses it |
+| `DB_OWNER_PASSWORD` | Password given to the new owner role, which Deploy schema then logs in with |
 
 Add them as **environment secrets**, not environment variables; the workflow reads `secrets.*`.
 
@@ -255,9 +258,7 @@ gh secret set DB_ADMIN_PASSWORD --env dev
 gh secret set DB_OWNER_PASSWORD --env dev
 ```
 
-Each command prompts for the value, so it doesn't end up in your shell history.
-
-The database name and owner role are workflow inputs and default to `app_db` and `app_user`.
+Each command prompts for the value, so it doesn't end up in your shell history. Repeat with `--env qa` and `--env prod`.
 
 ### Notes
 

@@ -1,50 +1,52 @@
-# Creates the owner role and application database with Liquibase.
+# Creates the owner role and application database with Liquibase (infra/postgres/changelog.yaml).
+# Run it once per environment before the first Deploy schema run.
 #
-# pull_request:                         runs the changelog twice against a throwaway Postgres to prove it works and is rerunnable.
-# workflow_dispatch, target=ephemeral:  same as pull_request, using the chosen names.
-# workflow_dispatch, target=instance:   runs the changelog against a real instance, using the chosen GitHub environment's secrets.
+# pull_request:                         Test in ephemeral environment: runs the changelog twice against a
+#                                       throwaway Postgres to prove it works and is safe to rerun.
+# workflow_dispatch, target=ephemeral:  same as pull_request.
+# workflow_dispatch, target=instance:   creates the role and database on the chosen environment's instance.
 #
+# The database and owner names come from the environment's DB_NAME and DB_USER variables
+# (default app_db and app_user), the same ones Deploy schema connects with.
 # Environment secrets required for target=instance:
-#   DB_HOST, DB_PORT, DB_ADMIN_USER, DB_ADMIN_PASSWORD, DB_OWNER_PASSWORD
+#   DB_HOST, DB_PORT (if not 5432), DB_ADMIN_USER, DB_ADMIN_PASSWORD, DB_OWNER_PASSWORD
 name: Bootstrap database
 
 on:
   pull_request:
     paths:
       - "infra/postgres/**"
+      - "pipelines/bin/**"
+      - "pipelines/test/check-bootstrap.sh"
       - ".github/workflows/bootstrap-database.yml"
   workflow_dispatch:
     inputs:
       target:
-        description: "ephemeral = throwaway Postgres container, instance = real instance from the environment's secrets"
+        description: "ephemeral = test on a throwaway Postgres, instance = create on the environment's real instance"
         type: choice
         options:
           - ephemeral
           - instance
         default: ephemeral
       environment:
-        description: "GitHub environment holding the target instance's secrets (target=instance only)"
-        required: true
+        description: "Environment to bootstrap (target=instance only)"
+        type: choice
+        options:
+          - dev
+          - qa
+          - prod
         default: dev
-      db_name:
-        description: "Database to create"
-        required: true
-        default: app_db
-      db_owner:
-        description: "Role that owns the database"
-        required: true
-        default: app_user
 
 env:
   LIQUIBASE_IMAGE: liquibase/liquibase:4.29
+  # Read by pipelines/bin/liquibase
+  CHANGELOG_FILE: infra/postgres/changelog.yaml
 
 jobs:
-  validate:
+  test:
+    name: Test in ephemeral environment
     if: github.event_name == 'pull_request' || inputs.target == 'ephemeral'
     runs-on: ubuntu-latest
-    env:
-      DB_NAME: ${{ inputs.db_name || 'app_db' }}
-      DB_OWNER: ${{ inputs.db_owner || 'app_user' }}
     services:
       postgres:
         image: postgres:16
@@ -57,74 +59,99 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+    env:
+      # The role and database to create
+      APP_DB_NAME: app_db
+      APP_DB_USER: app_user
+      # Read by pipelines/bin/liquibase: connect to the maintenance database as the admin
+      DB_HOST: localhost
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      # Read by psql
+      PGHOST: localhost
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run changelog twice
+      - name: "1. Initialize ephemeral test environment"
         run: |
-          for run in 1 2; do
-            echo "::group::liquibase update (run $run)"
-            docker run --rm --network host -v "$PWD:/liquibase/changelog" "$LIQUIBASE_IMAGE" \
-              --search-path=/liquibase/changelog \
-              update \
-              --changelog-file=infra/postgres/changelog.yaml \
-              --url=jdbc:postgresql://localhost:5432/postgres \
-              --username=postgres \
-              --password=postgres \
-              -Ddb_name="$DB_NAME" \
-              -Ddb_owner="$DB_OWNER" \
-              -Downer_password=ci_only_password
-            echo "::endgroup::"
-          done
+          pg_isready
+          psql -tAc "SELECT version()"
+          echo "Throwaway Postgres is ready. It is deleted when this job ends."
 
-      - name: Check role and database exist
-        env:
-          PGPASSWORD: postgres
+      - name: "2. Set up Liquibase"
         run: |
-          test "$(psql -h localhost -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$DB_OWNER'")" = 1
-          test "$(psql -h localhost -U postgres -tAc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = '$DB_NAME'")" = "$DB_OWNER"
-          echo "Role $DB_OWNER exists and owns database $DB_NAME"
+          chmod +x pipelines/bin/liquibase
+          echo "$GITHUB_WORKSPACE/pipelines/bin" >> "$GITHUB_PATH"
+          docker pull --quiet "$LIQUIBASE_IMAGE"
 
-  deploy:
+      - name: "3. Create role and database"
+        run: |
+          liquibase update \
+            -Ddb_name="$APP_DB_NAME" -Ddb_owner="$APP_DB_USER" -Downer_password=ci_only_password
+
+      - name: "4. Run again: must change nothing"
+        run: |
+          liquibase update \
+            -Ddb_name="$APP_DB_NAME" -Ddb_owner="$APP_DB_USER" -Downer_password=ci_only_password
+
+      - name: "5. Check the role owns the database"
+        run: bash pipelines/test/check-bootstrap.sh
+
+  bootstrap:
+    name: Bootstrap ${{ inputs.environment }}
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'instance'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    env:
+      # The role and database to create: the same names Deploy schema connects with
+      APP_DB_NAME: ${{ vars.DB_NAME || 'app_db' }}
+      APP_DB_USER: ${{ vars.DB_USER || 'app_user' }}
+      DB_OWNER_PASSWORD: ${{ secrets.DB_OWNER_PASSWORD }}
+      # Read by pipelines/bin/liquibase: connect to the maintenance database as the admin
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT || '5432' }}
+      DB_NAME: postgres
+      DB_USER: ${{ secrets.DB_ADMIN_USER }}
+      DB_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
+      # Read by psql
+      PGHOST: ${{ secrets.DB_HOST }}
+      PGPORT: ${{ secrets.DB_PORT || '5432' }}
+      PGDATABASE: postgres
+      PGUSER: ${{ secrets.DB_ADMIN_USER }}
+      PGPASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Check secrets are set
-        env:
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_ADMIN_USER: ${{ secrets.DB_ADMIN_USER }}
-          DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
-          DB_OWNER_PASSWORD: ${{ secrets.DB_OWNER_PASSWORD }}
         run: |
           missing=0
-          for name in DB_HOST DB_ADMIN_USER DB_ADMIN_PASSWORD DB_OWNER_PASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Secret $name is not set in environment '${{ inputs.environment }}'"
+          check() {
+            if [ -z "$2" ]; then
+              echo "::error::Secret $1 is not set in environment '${{ inputs.environment }}'"
               missing=1
             fi
-          done
+          }
+          check DB_HOST "$DB_HOST"
+          check DB_ADMIN_USER "$DB_USER"
+          check DB_ADMIN_PASSWORD "$DB_PASSWORD"
+          check DB_OWNER_PASSWORD "$DB_OWNER_PASSWORD"
           exit $missing
 
-      - name: Liquibase update
-        env:
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_PORT: ${{ secrets.DB_PORT || '5432' }}
-          DB_ADMIN_USER: ${{ secrets.DB_ADMIN_USER }}
-          DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
-          DB_OWNER_PASSWORD: ${{ secrets.DB_OWNER_PASSWORD }}
-          DB_NAME: ${{ inputs.db_name }}
-          DB_OWNER: ${{ inputs.db_owner }}
+      - name: Set up Liquibase
         run: |
-          docker run --rm -v "$PWD:/liquibase/changelog" "$LIQUIBASE_IMAGE" \
-            --search-path=/liquibase/changelog \
-            update \
-            --changelog-file=infra/postgres/changelog.yaml \
-            --url="jdbc:postgresql://$DB_HOST:$DB_PORT/postgres" \
-            --username="$DB_ADMIN_USER" \
-            --password="$DB_ADMIN_PASSWORD" \
-            -Ddb_name="$DB_NAME" \
-            -Ddb_owner="$DB_OWNER" \
-            -Downer_password="$DB_OWNER_PASSWORD"
+          chmod +x pipelines/bin/liquibase
+          echo "$GITHUB_WORKSPACE/pipelines/bin" >> "$GITHUB_PATH"
+          docker pull --quiet "$LIQUIBASE_IMAGE"
+
+      - name: "1. Create role and database"
+        run: |
+          echo "Creating role $APP_DB_USER and database $APP_DB_NAME (skipped if they already exist)"
+          liquibase update \
+            -Ddb_name="$APP_DB_NAME" -Ddb_owner="$APP_DB_USER" -Downer_password="$DB_OWNER_PASSWORD"
+
+      - name: "2. Check the role owns the database"
+        run: bash pipelines/test/check-bootstrap.sh

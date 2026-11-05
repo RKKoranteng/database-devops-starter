@@ -12,6 +12,9 @@ and this project uses [Calendar Versioning](https://calver.org/) (YYYY.MM.DD).
 - `Bootstrap database` github actions workflow : 
     - validates the changelog on pull requests against a throwaway postgres container
     - manual trigger with a `target` choice : `ephemeral` (throwaway postgres container) or `instance` (real instance from environment secrets)
+    - environment picker limited to dev, qa and prod. database and owner names come from the environment's `DB_NAME` and `DB_USER` variables, the same ones deploy schema uses
+    - numbered steps in the github ui, using the `pipelines/bin/liquibase` wrapper
+    - checks the owner role can log in and owns the database, on the ephemeral test and on real instances (`pipelines/test/check-bootstrap.sh`)
 - readme section on bootstrapping a database and the secrets it needs
 - readme troubleshooting table for missing secrets, connection timeouts, re-runs and masked log output
 - liquibase schema changelog (`schema/changelog.yaml`) that applies only the files it lists, in dependency order. one object per schema file, named after the object
