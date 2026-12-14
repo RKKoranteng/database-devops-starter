@@ -24,37 +24,40 @@ pipeline {
     environment {
         // Jenkins logs don't render terminal colours.
         TF_CLI_ARGS = '-no-color'
+        // The chosen environment, for the PowerShell steps. Taken from params rather than read as
+        // $env:ENVIRONMENT, which Jenkins only sets when the build is started with parameters.
+        TARGET_ENV = "${params.ENVIRONMENT}"
     }
 
     stages {
         stage('1. Terraform init') {
             steps {
-                powershell './infra/tf.ps1 $env:ENVIRONMENT init; exit $LASTEXITCODE'
+                powershell './infra/tf.ps1 $env:TARGET_ENV init; exit $LASTEXITCODE'
             }
         }
 
         stage('2. Terraform validate') {
             steps {
-                powershell './infra/tf.ps1 $env:ENVIRONMENT validate; exit $LASTEXITCODE'
+                powershell './infra/tf.ps1 $env:TARGET_ENV validate; exit $LASTEXITCODE'
             }
         }
 
         stage('3. Terraform plan') {
             steps {
-                powershell './infra/tf.ps1 $env:ENVIRONMENT plan -out=tfplan; exit $LASTEXITCODE'
+                powershell './infra/tf.ps1 $env:TARGET_ENV plan -out=tfplan; exit $LASTEXITCODE'
             }
         }
 
         stage('4. Terraform apply') {
             steps {
                 // Applies exactly the plan from step 3.
-                powershell './infra/tf.ps1 $env:ENVIRONMENT apply tfplan; exit $LASTEXITCODE'
+                powershell './infra/tf.ps1 $env:TARGET_ENV apply tfplan; exit $LASTEXITCODE'
             }
         }
 
         stage('5. Show VM') {
             steps {
-                powershell './infra/tf.ps1 $env:ENVIRONMENT output; exit $LASTEXITCODE'
+                powershell './infra/tf.ps1 $env:TARGET_ENV output; exit $LASTEXITCODE'
             }
         }
     }
