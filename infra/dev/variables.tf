@@ -5,9 +5,12 @@ variable "vm_name" {
 }
 
 variable "image" {
-  description = "Ubuntu Vagrant box (.box) for VirtualBox: a URL or a local path"
+  # Must include VirtualBox Guest Additions: the provider reads the VM's IP address from them and
+  # fails with "can't convert vbox network to terraform data" without them. Bento boxes include
+  # them; Ubuntu's own cloud-image boxes don't.
+  description = "Ubuntu Vagrant box (.box) for VirtualBox, with Guest Additions: a URL or a local path"
   type        = string
-  default     = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
+  default     = "https://vagrantcloud.com/bento/boxes/ubuntu-22.04/versions/202510.26.0/providers/virtualbox/amd64/vagrant.box"
 }
 
 variable "cpus" {
