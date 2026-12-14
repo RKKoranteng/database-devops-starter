@@ -25,8 +25,9 @@ variable "memory" {
   default     = "2048 mib"
 }
 
-variable "host_only_adapter" {
-  description = "VirtualBox host-only network adapter the VM joins, so the host can reach it (VirtualBox > File > Tools > Network Manager)"
+variable "bridge_adapter" {
+  # List the choices with: VBoxManage list bridgedifs (pick one whose Status is Up).
+  description = "Host network adapter the VM bridges onto. It must be connected: the VM gets its address from that network."
   type        = string
-  default     = "VirtualBox Host-Only Ethernet Adapter"
+  default     = "Intel(R) Wi-Fi 7 BE200 320MHz"
 }

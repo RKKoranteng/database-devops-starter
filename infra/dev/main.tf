@@ -1,8 +1,11 @@
 # Ubuntu VM in VirtualBox for local development.
 #
-# Two network adapters:
-#   1. NAT: outbound internet access (apt, docker pulls).
-#   2. Host-only: a private address the host can reach (ssh, psql).
+# One bridged network adapter: the VM joins the host's network and gets its own address there, so it
+# has internet access (apt, docker pulls) and the host can reach it (ssh, psql).
+#
+# Use a single adapter. The provider waits for every adapter to report an IP address, but the Bento
+# image only brings up the first network interface, so a second adapter never gets one and the
+# apply times out.
 resource "virtualbox_vm" "ubuntu" {
   name   = var.vm_name
   image  = var.image
@@ -10,11 +13,7 @@ resource "virtualbox_vm" "ubuntu" {
   memory = var.memory
 
   network_adapter {
-    type = "nat"
-  }
-
-  network_adapter {
-    type           = "hostonly"
-    host_interface = var.host_only_adapter
+    type           = "bridged"
+    host_interface = var.bridge_adapter
   }
 }

@@ -4,6 +4,6 @@ output "vm_name" {
 }
 
 output "ip_address" {
-  description = "Host-only address of the VM, reachable from the host"
-  value       = virtualbox_vm.ubuntu.network_adapter[1].ipv4_address
+  description = "Address of the VM on the host's network"
+  value       = virtualbox_vm.ubuntu.network_adapter[0].ipv4_address
 }
