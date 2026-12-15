@@ -20,9 +20,12 @@ variable "cpus" {
 }
 
 variable "memory" {
-  description = "Memory, for example \"2048 mib\" or \"4 gib\""
+  # Write it the way the provider reads it back from VirtualBox: gib with one decimal place, like
+  # "2.0 gib" or "4.0 gib". Any other spelling of the same amount (such as "2048 mib") makes
+  # every plan show an in-place change to memory.
+  description = "Memory, for example \"2.0 gib\" or \"4.0 gib\""
   type        = string
-  default     = "2048 mib"
+  default     = "2.0 gib"
 }
 
 variable "bridge_adapter" {
