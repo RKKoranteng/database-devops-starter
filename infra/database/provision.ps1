@@ -61,8 +61,16 @@ Invoke-Checked "Copying the playbook" { scp @sshOptions -r -q "$PSScriptRoot\." 
 
 Write-Host "Running the playbook for $Environment on $VmName"
 # Line 1 of stdin is the password; the remote shell reads it into DB_OWNER_PASSWORD.
-# sed strips Windows line endings, in case the checkout has them.
-$remote = "read -r DB_OWNER_PASSWORD && export DB_OWNER_PASSWORD && " +
+# PowerShell ends piped text with a Windows line ending (\r\n) and read only drops the \n, so the
+# remote shell strips the trailing \r: otherwise it becomes part of the password.
+# sed strips Windows line endings from the script too, in case the checkout has them.
+# No double quotes in this command: Windows PowerShell mangles them when passing arguments to ssh.
+# (A bash assignment doesn't split words, so the unquoted ${...} is safe.)
+$remote = "read -r DB_OWNER_PASSWORD && DB_OWNER_PASSWORD=`${DB_OWNER_PASSWORD%`$'\r'} && " +
+          "export DB_OWNER_PASSWORD && " +
           "sed -i 's/\r$//' $remoteDir/run-playbook.sh && " +
           "sudo --preserve-env=DB_OWNER_PASSWORD bash $remoteDir/run-playbook.sh $Environment $VmName"
+# Send the password as UTF-8. Windows PowerShell otherwise pipes ASCII and turns any other
+# character into '?'.
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Invoke-Checked "The playbook" { $env:DB_OWNER_PASSWORD | ssh @sshOptions $target $remote }
