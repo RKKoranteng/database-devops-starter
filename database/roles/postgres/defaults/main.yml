@@ -1,23 +1,22 @@
-# Defaults for the postgres role. Each environment overrides these in
-# inventories/<environment>/group_vars/postgres.yml.
+# Settings for the postgres role.
+#
+# Required, no default: set these in inventories/<environment>/group_vars/postgres.yml.
+# The role stops with an error if any is missing (tasks/main.yml, first task).
+#
+#   env_name                   Environment name, shown in the managed config file.
+#   postgres_version           Major version, installed from the PostgreSQL project's apt repository.
+#   postgres_max_connections   Server setting, written to conf.d/90-ansible.conf.
+#   postgres_shared_buffers    Server setting, written to conf.d/90-ansible.conf.
+#   postgres_allowed_cidrs     Networks allowed to connect to postgres_db_name as postgres_db_owner
+#                              (added to pg_hba.conf).
+#   postgres_db_name           Application database.
+#   postgres_db_owner          Login role that owns the application database.
 
-# Environment name, shown in the managed config file.
-env_name: unset
+# Optional, with defaults: an environment can override these in the same file.
 
-# Major version, installed from the PostgreSQL project's apt repository (apt.postgresql.org).
-postgres_version: 16
-
-# Server settings, written to conf.d/90-ansible.conf.
+# Server setting, written to conf.d/90-ansible.conf.
 postgres_listen_addresses: "*"
-postgres_max_connections: 100
-postgres_shared_buffers: 128MB
 
-# Networks allowed to connect to postgres_db_name as postgres_db_owner (added to pg_hba.conf).
-postgres_allowed_cidrs: []
-
-# Application database and the login role that owns it.
-postgres_db_name: app_db
-postgres_db_owner: app_user
 # Read from the DB_OWNER_PASSWORD environment variable, so it never sits in the repo or on a command line.
 postgres_owner_password: "{{ lookup('ansible.builtin.env', 'DB_OWNER_PASSWORD') }}"
 

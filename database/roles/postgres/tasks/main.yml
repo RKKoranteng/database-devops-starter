@@ -1,3 +1,22 @@
+# Runs first: later tasks and their error messages use these settings.
+- name: Check the environment sets every required setting
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.vars', item, default='__missing__') != '__missing__'
+    fail_msg: >-
+      {{ item }} is not set. Set it in the inventory's group_vars/postgres.yml
+      (see roles/postgres/defaults/main.yml for the required settings).
+    quiet: true
+  # Loops over the setting names, so a missing one is reported by name.
+  loop:
+    - env_name
+    - postgres_version
+    - postgres_max_connections
+    - postgres_shared_buffers
+    - postgres_allowed_cidrs
+    - postgres_db_name
+    - postgres_db_owner
+
 - name: Check this is the right server for the environment
   ansible.builtin.assert:
     that:
