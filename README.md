@@ -22,7 +22,12 @@ database-devops-starter/
 │       ├── site.yml
 │       └── provision.ps1 # Copies the playbook to a VM and runs it there
 ├── pipelines/
-│   └── jenkins/      # provision-vm.Jenkinsfile: builds an environment's VM, then installs Postgres
+│   └── jenkins/
+│       ├── provision-vm.Jenkinsfile   # Builds an environment's VM, then installs Postgres
+│       └── deploy-schema.Jenkinsfile  # Applies schema/changelog.yaml to an environment with Liquibase
+├── schema/           # Liquibase: tables, indexes, views, procedures, triggers
+│   ├── changelog.yaml    # Lists which files run, in order
+│   └── liquibase.ps1     # Runs Liquibase for one environment: .\schema\liquibase.ps1 dev status
 ├── .gitattributes    # Keeps Unix line endings for files that run on the VMs
 ├── .gitignore        # Files and folders Git should ignore
 ├── CHANGELOG.md      # Release history and notes
