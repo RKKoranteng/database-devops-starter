@@ -38,7 +38,7 @@ pipeline {
         TARGET_ENV = "${params.ENVIRONMENT}"
         // Name of the Jenkins job that runs pipelines/jenkins/deploy-schema.Jenkinsfile, as shown in
         // Jenkins. Change it here if you named the job differently.
-        SCHEMA_JOB = 'deploy-schema'
+        SCHEMA_JOB = 'Deploy PostgreSQL Schema'
     }
 
     stages {
