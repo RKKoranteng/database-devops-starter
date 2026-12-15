@@ -111,7 +111,7 @@
     # Set the password only when the role is created, so re-runs report ok instead of changed.
     # Changing the Jenkins credential later does NOT change an existing role's password: run
     # ALTER ROLE <owner> PASSWORD '...' on the server as well.
-    update_password: on_create
+    no_password_changes: true
     login_unix_socket: /var/run/postgresql
   become_user: postgres
   no_log: true
