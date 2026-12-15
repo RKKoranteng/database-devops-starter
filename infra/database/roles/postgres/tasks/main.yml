@@ -88,9 +88,11 @@
   ansible.builtin.blockinfile:
     path: /etc/postgresql/{{ postgres_version }}/main/pg_hba.conf
     marker: "# {mark} ANSIBLE MANAGED: {{ env_name }} application access"
+    # <db>_ci is the throwaway database the schema job tests changes on before deploying
+    # (pipelines/deploy-test/test-on-scratch-db.ps1). It only exists while that test runs.
     block: |
       {% for cidr in postgres_allowed_cidrs %}
-      host    {{ postgres_db_name }}    {{ postgres_db_owner }}    {{ cidr }}    scram-sha-256
+      host    {{ postgres_db_name }},{{ postgres_db_name }}_ci    {{ postgres_db_owner }}    {{ cidr }}    scram-sha-256
       {% endfor %}
   notify: Reload postgres
 

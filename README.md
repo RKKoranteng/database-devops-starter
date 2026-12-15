@@ -22,12 +22,16 @@ database-devops-starter/
 │       ├── site.yml
 │       └── provision.ps1 # Copies the playbook to a VM and runs it there
 ├── pipelines/
-│   └── jenkins/
-│       ├── provision-vm.Jenkinsfile   # Builds an environment's VM, then installs Postgres
-│       └── deploy-schema.Jenkinsfile  # Applies schema/changelog.yaml to an environment with Liquibase
+│   ├── jenkins/
+│   │   ├── provision-vm.Jenkinsfile   # Builds an environment's VM, then installs Postgres
+│   │   └── deploy-schema.Jenkinsfile  # Lints and tests the schema, then applies schema/changelog.yaml with Liquibase
+│   ├── lint/         # SQL lint rules: lint-all.sh lints every schema file
+│   ├── deploy-test/  # test-on-scratch-db.ps1: deploy, roll back, redeploy and unit-test on a throwaway database
+│   └── lib/          # Shared helpers, such as finding an environment's database server
 ├── schema/           # Liquibase: tables, indexes, views, procedures, triggers
 │   ├── changelog.yaml    # Lists which files run, in order
-│   └── liquibase.ps1     # Runs Liquibase for one environment: .\schema\liquibase.ps1 dev status
+│   ├── liquibase.ps1     # Runs Liquibase for one environment: .\schema\liquibase.ps1 dev status
+│   └── unit-test/        # One test file per object, run on the throwaway database
 ├── .gitattributes    # Keeps Unix line endings for files that run on the VMs
 ├── .gitignore        # Files and folders Git should ignore
 ├── CHANGELOG.md      # Release history and notes
@@ -47,9 +51,10 @@ Lint ──► Test in ephemeral environment ──► Deploy to dev ──► D
               environment                        changes             changes             changes
            2. Set up Liquibase                2. Update change    2. Update change    2. Update change
            3. Update change                   3. Unit tests       3. Unit tests
-           4. Test rollback                      (schema/tests)      (schema/tests)
+           4. Test rollback                      (schema/            (schema/
+                                                 unit-test)          unit-test)
            5. Re-apply change
-           6. Unit tests (schema/tests)
+           6. Unit tests (schema/unit-test)
 ```
 
 | Trigger | What runs |
@@ -58,7 +63,7 @@ Lint ──► Test in ephemeral environment ──► Deploy to dev ──► D
 | Merge (push) to `main` | The whole pipeline: lint, test, then dev → qa → prod |
 | Manual run (Actions → Deploy schema → Run workflow) | On `main`: the whole pipeline. On any other branch: lint and test only |
 
-Production is not tested with `schema/tests`, because the tests insert data (it is rolled back, but production shouldn't see test writes at all). Only one Deploy schema run per branch happens at a time, so deploys never overlap.
+Production is not tested with `schema/unit-test`, because the tests insert data (it is rolled back, but production shouldn't see test writes at all). Only one Deploy schema run per branch happens at a time, so deploys never overlap.
 
 ### What each stage proves
 
@@ -120,13 +125,13 @@ Replace them with your own objects once the pipeline works for you.
 5. Views, procedures, functions and triggers: use `CREATE OR REPLACE` with `runOnChange:true`, then edit the file in place for later changes (`CREATE OR REPLACE TRIGGER` needs Postgres 14+). Add a `DROP ... IF EXISTS` before the `CREATE` in the same changeset only when `OR REPLACE` can't do the change: when you remove, rename or reorder a view's columns, or change a procedure's or function's parameters, which would otherwise create a second version alongside the old one.
 6. Add `splitStatements:false` to any changeset with a plpgsql body, so Liquibase doesn't split it at the semicolons.
 7. Never edit a changeset that has already run unless it is `runOnChange`. Add a new changeset instead, or Liquibase fails with a checksum error.
-8. Add or update a test case for the object in `schema/tests/` (see [Writing tests](#writing-tests)).
+8. Add or update a test case for the object in `schema/unit-test/` (see [Writing tests](#writing-tests)).
 
 ### Writing tests
 
-Test cases live in [schema/tests/](schema/tests/), in the same folders as the objects they test, one file per object named `<object>_test.sql`. For example, `schema/procedures/place_order.sql` is tested by `schema/tests/procedures/place_order_test.sql`.
+Test cases live in [schema/unit-test/](schema/unit-test/), in the same folders as the objects they test, one file per object named `<object>_test.sql`. For example, `schema/procedures/place_order.sql` is tested by `schema/unit-test/procedures/place_order_test.sql`.
 
-Deploy schema runs every `.sql` file under `schema/tests/` with [pipelines/test/run-sql-tests.sh](pipelines/test/run-sql-tests.sh): on the ephemeral database after the schema has been applied, rolled back and applied again, and on dev and qa after each deploy. They never run against prod. There's nothing to register: a new file is picked up automatically. Test files aren't Liquibase changesets, so don't list them in `changelog.yaml`. They aren't linted either.
+Deploy schema runs every `.sql` file under `schema/unit-test/` with [pipelines/deploy-test/run-sql-tests.sh](pipelines/deploy-test/run-sql-tests.sh): on the ephemeral database after the schema has been applied, rolled back and applied again, and on dev and qa after each deploy. They never run against prod. There's nothing to register: a new file is picked up automatically. Test files aren't Liquibase changesets, so don't list them in `changelog.yaml`. They aren't linted either.
 
 How a test file works:
 
@@ -155,11 +160,11 @@ EXCEPTION WHEN check_violation THEN
 END;
 ```
 
-Both snippets go inside a `DO $$ ... END $$;` block. See the [sample tests](schema/tests/) for complete files.
+Both snippets go inside a `DO $$ ... END $$;` block. See the [sample tests](schema/unit-test/) for complete files.
 
-`now()` stays the same for the whole transaction. To test something time-based, such as a trigger that sets `updated_at`, insert the row with an old timestamp first, then check that it changed (see [trg_orders_updated_at_test.sql](schema/tests/triggers/trg_orders_updated_at_test.sql)).
+`now()` stays the same for the whole transaction. To test something time-based, such as a trigger that sets `updated_at`, insert the row with an old timestamp first, then check that it changed (see [trg_orders_updated_at_test.sql](schema/unit-test/triggers/trg_orders_updated_at_test.sql)).
 
-To run the tests against your own database, set `PGHOST`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`, then run `bash pipelines/test/run-sql-tests.sh` from the repo root. Each file's changes are rolled back, but use a disposable database anyway.
+To run the tests against your own database, set `PGHOST`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`, then run `bash pipelines/deploy-test/run-sql-tests.sh` from the repo root. Each file's changes are rolled back, but use a disposable database anyway.
 
 ### Objects that already exist
 

@@ -1,4 +1,12 @@
-# Files in infra/database/ run on Linux (the database VMs), so keep Unix line endings even in a Windows
-# checkout. Windows line endings break bash scripts and end up in generated Postgres config.
+# Keep Unix line endings for files that bash, awk or Linux read, even in a Windows checkout
+# (Jenkins checks out with core.autocrlf=true). Windows line endings break bash scripts, confuse
+# the lint rules, and end up in generated Postgres config.
+
+# Run on the database VMs.
 infra/database/** text eol=lf
 infra/database/**/*.ps1 text eol=crlf
+
+# Read by bash and awk: the lint and test scripts, and the SQL they check or run.
+*.sh text eol=lf
+*.awk text eol=lf
+*.sql text eol=lf

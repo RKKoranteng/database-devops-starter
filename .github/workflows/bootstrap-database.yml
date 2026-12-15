@@ -17,7 +17,7 @@ on:
     paths:
       - "infra/postgres/**"
       - "pipelines/bin/**"
-      - "pipelines/test/check-bootstrap.sh"
+      - "pipelines/deploy-test/check-bootstrap.sh"
       - ".github/workflows/bootstrap-database.yml"
   workflow_dispatch:
     inputs:
@@ -99,7 +99,7 @@ jobs:
             -Ddb_name="$APP_DB_NAME" -Ddb_owner="$APP_DB_USER" -Downer_password=ci_only_password
 
       - name: "5. Check the role owns the database"
-        run: bash pipelines/test/check-bootstrap.sh
+        run: bash pipelines/deploy-test/check-bootstrap.sh
 
   bootstrap:
     name: Bootstrap ${{ inputs.environment }}
@@ -154,4 +154,4 @@ jobs:
             -Ddb_name="$APP_DB_NAME" -Ddb_owner="$APP_DB_USER" -Downer_password="$DB_OWNER_PASSWORD"
 
       - name: "2. Check the role owns the database"
-        run: bash pipelines/test/check-bootstrap.sh
+        run: bash pipelines/deploy-test/check-bootstrap.sh

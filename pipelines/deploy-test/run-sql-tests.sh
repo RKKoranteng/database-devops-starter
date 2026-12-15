@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Runs every .sql file under schema/tests as a test case, against the database in the
+# Runs every .sql file under schema/unit-test as a test case, against the database in the
 # PG* environment variables (PGHOST, PGDATABASE, PGUSER, PGPASSWORD).
 #
 # Each file runs in its own transaction, which is rolled back afterwards, so tests can't
 # affect each other. A file fails if any statement in it errors; use RAISE EXCEPTION for
 # a failed check.
 #
-# Usage (from the repo root): bash pipelines/test/run-sql-tests.sh [tests dir]
+# Usage (from the repo root): bash pipelines/deploy-test/run-sql-tests.sh [unit test dir]
 set -uo pipefail
 
-TESTS_DIR="${1:-schema/tests}"
+TESTS_DIR="${1:-schema/unit-test}"
 mapfile -t files < <(find "$TESTS_DIR" -name '*.sql' 2>/dev/null | sort)
 if [ ${#files[@]} -eq 0 ]; then
   echo "No test files found in $TESTS_DIR"

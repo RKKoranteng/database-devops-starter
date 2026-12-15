@@ -6,11 +6,11 @@
 #   .\schema\liquibase.ps1 dev update
 #   .\schema\liquibase.ps1 dev history
 #
-# Where it connects, all worked out from the environment name:
-#   server          the host in infra/database/inventories/<environment>/hosts.yml (the VM's name),
-#                   at the IP VirtualBox reports for that VM. Set DB_HOST to override.
-#   database, user  postgres_db_name and postgres_db_owner in that inventory's group_vars/postgres.yml,
-#                   the same settings Ansible created them with.
+# Where it connects, all worked out from the environment name (see pipelines/lib/db-target.ps1):
+#   server          the environment's VM, at the IP VirtualBox reports. Set DB_HOST to override.
+#   database, user  postgres_db_name and postgres_db_owner from the environment's Ansible inventory,
+#                   the same settings Ansible created them with. Set DB_NAME to use another database
+#                   on the same server (the throwaway-database test does).
 #   password        the DB_OWNER_PASSWORD environment variable (Jenkins sets it from the
 #                   postgres-<environment>-owner-password credential).
 # Connection settings are passed to Liquibase as environment variables, so the password never
@@ -23,50 +23,9 @@ if ($args.Count -lt 2) {
 $environment = $args[0]
 $liquibaseArgs = $args[1..($args.Count - 1)]
 
-$inventory = Join-Path $PSScriptRoot "..\infra\database\inventories\$environment"
-if (-not (Test-Path $inventory)) {
-    Write-Error "No inventory for environment '$environment' (expected infra/database/inventories/$environment)"
-    exit 1
-}
-
-# Reads "key: value" from a YAML file. Enough for the flat settings in group_vars.
-function Get-YamlValue([string] $file, [string] $key) {
-    $match = Select-String -Path $file -Pattern "^\s*$key\s*:\s*(.+?)\s*$" | Select-Object -First 1
-    if (-not $match) {
-        Write-Error "$key is not set in $file"
-        exit 1
-    }
-    return $match.Matches[0].Groups[1].Value.Trim('"', "'")
-}
-
-$settings = Join-Path $inventory "group_vars\postgres.yml"
-$dbName = Get-YamlValue $settings "postgres_db_name"
-$dbUser = Get-YamlValue $settings "postgres_db_owner"
-$dbPort = 5432
-
-# The server: the first host listed under "hosts:" in hosts.yml.
-$vmName = Select-String -Path (Join-Path $inventory "hosts.yml") -Pattern "^\s+([A-Za-z0-9._-]+):\s*$" |
-    ForEach-Object { $_.Matches[0].Groups[1].Value } |
-    Where-Object { $_ -notin @("postgres", "hosts", "children", "vars") } |
-    Select-Object -First 1
-if (-not $vmName) {
-    Write-Error "No host found in $inventory\hosts.yml"
-    exit 1
-}
-
-# The VM's IP changes when it's rebuilt, so ask VirtualBox for the current one.
-$dbHost = $env:DB_HOST
-if (-not $dbHost) {
-    $vboxManage = Join-Path $(if ($env:VBOX_MSI_INSTALL_PATH) { $env:VBOX_MSI_INSTALL_PATH } else { "C:\Program Files\Oracle\VirtualBox\" }) "VBoxManage.exe"
-    $ipLine = & $vboxManage guestproperty get $vmName /VirtualBox/GuestInfo/Net/0/V4/IP 2>$null
-    if ($ipLine -match "^Value:\s*(\S+)") {
-        $dbHost = $Matches[1]
-    }
-    else {
-        Write-Error "Can't find the IP of VM '$vmName'. Is it running? Set DB_HOST to connect to another address."
-        exit 1
-    }
-}
+. (Join-Path $PSScriptRoot "..\pipelines\lib\db-target.ps1")
+$target = Resolve-DbTarget $environment
+$dbName = if ($env:DB_NAME) { $env:DB_NAME } else { $target.DbName }
 
 if (-not $env:DB_OWNER_PASSWORD) {
     Write-Error "DB_OWNER_PASSWORD is not set"
@@ -83,11 +42,11 @@ if (-not $liquibase) {
     exit 1
 }
 
-Write-Host "Liquibase: $environment, database $dbName on $vmName ($dbHost`:$dbPort) as $dbUser"
+Write-Host "Liquibase: $environment, database $dbName on $($target.VmName) ($($target.Host):$($target.Port)) as $($target.DbOwner)"
 
 # Read by Liquibase. Paths in changelog.yaml are relative to the schema folder.
-$env:LIQUIBASE_COMMAND_URL = "jdbc:postgresql://${dbHost}:$dbPort/$dbName"
-$env:LIQUIBASE_COMMAND_USERNAME = $dbUser
+$env:LIQUIBASE_COMMAND_URL = "jdbc:postgresql://$($target.Host):$($target.Port)/$dbName"
+$env:LIQUIBASE_COMMAND_USERNAME = $target.DbOwner
 $env:LIQUIBASE_COMMAND_PASSWORD = $env:DB_OWNER_PASSWORD
 $env:LIQUIBASE_COMMAND_CHANGELOG_FILE = "changelog.yaml"
 $env:LIQUIBASE_SEARCH_PATH = $PSScriptRoot

@@ -18,7 +18,7 @@ on:
     paths:
       - "schema/**"
       - "pipelines/bin/**"
-      - "pipelines/test/**"
+      - "pipelines/deploy-test/**"
       - ".github/workflows/deploy-schema.yml"
       - ".github/workflows/deploy-environment.yml"
       - ".github/workflows/lint-schema.yml"
@@ -27,7 +27,7 @@ on:
     paths:
       - "schema/**"
       - "pipelines/bin/**"
-      - "pipelines/test/**"
+      - "pipelines/deploy-test/**"
       - ".github/workflows/deploy-schema.yml"
       - ".github/workflows/deploy-environment.yml"
       - ".github/workflows/lint-schema.yml"
@@ -133,9 +133,9 @@ jobs:
           fi
           echo "Re-applied $applied changesets"
 
-      - name: "6. Unit tests (schema/tests)"
+      - name: "6. Unit tests (schema/unit-test)"
         id: tests
-        run: bash pipelines/test/run-sql-tests.sh
+        run: bash pipelines/deploy-test/run-sql-tests.sh
 
       - name: Summary
         if: always()
@@ -150,7 +150,7 @@ jobs:
             echo "| 3. Update change | ${{ steps.update.outcome || 'not run' }} |"
             echo "| 4. Test rollback | ${{ steps.rollback.outcome || 'not run' }} |"
             echo "| 5. Re-apply change | ${{ steps.reapply.outcome || 'not run' }} |"
-            echo "| 6. Unit tests (schema/tests) | ${{ steps.tests.outcome || 'not run' }} |"
+            echo "| 6. Unit tests (schema/unit-test) | ${{ steps.tests.outcome || 'not run' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-dev:
