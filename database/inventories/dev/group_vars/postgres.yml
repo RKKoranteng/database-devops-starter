@@ -10,4 +10,4 @@ postgres_allowed_cidrs:
   - 192.168.4.0/24
 
 postgres_db_name: app_db
-postgres_db_owner: app_user
+postgres_db_owner: postgresadmin
