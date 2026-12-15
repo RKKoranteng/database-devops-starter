@@ -7,7 +7,7 @@ CREATE TABLE orders (
     customer_id  bigint        NOT NULL REFERENCES customers (customer_id),
     status       text          NOT NULL DEFAULT 'pending'
                                CHECK (status IN ('pending', 'paid', 'shipped', 'cancelled')),
-    total_amount numeric(12,2) NOT NULL CHECK (total_amount >= 0),
+    total_amount numeric(10,2) NOT NULL CHECK (total_amount >= 0),
     created_at   timestamptz   NOT NULL DEFAULT now(),
     updated_at   timestamptz   NOT NULL DEFAULT now()
 );
