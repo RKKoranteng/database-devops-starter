@@ -9,23 +9,22 @@ database-devops-starter/
 ├── .github/
 │   └── workflows/    # GitHub Actions workflows
 ├── docs/             # Guides, such as how to add or disable lint rules
-├── infra/            # Infrastructure specific code
-│   └── postgres/     # Liquibase changelog that creates the owner role and database
-├── pipelines/        # Pipelines for validating, deploying and rolling back changes
-│   ├── bin/          # liquibase wrapper used by the workflow steps
-│   ├── lint/         # Schema lint script, its tests and sample changesets
-│   └── test/         # Runner for the SQL test cases in schema/tests
-├── schema/           # Schema definitions (tables, indexes, triggers, etc)
-│   ├── changelog.yaml    # Liquibase master changelog listing which files run, in order
-│   ├── sequences/
-│   ├── tables/
-│   ├── indexes/
-│   ├── views/
-│   ├── procedures/
-│   ├── triggers/
-│   └── tests/        # Test cases, one *_test.sql per object, in the same folders as above
+├── archive/          # Earlier Liquibase pipeline, lint rules and sample schema, kept for reference
+├── infra/            # Where the database runs
+│   ├── servers/      # Terraform: the Ubuntu VirtualBox VM for each environment
+│   │   ├── dev/
+│   │   ├── test/
+│   │   ├── prod/
+│   │   └── tf.ps1    # Runs Terraform for one environment: .\infra\servers\tf.ps1 dev apply
+│   └── database/     # Ansible: installs and configures Postgres on those VMs
+│       ├── inventories/  # One per environment (dev, test, prod): the server and its settings
+│       ├── roles/postgres/
+│       ├── site.yml
+│       └── provision.ps1 # Copies the playbook to a VM and runs it there
+├── pipelines/
+│   └── jenkins/      # provision-vm.Jenkinsfile: builds an environment's VM, then installs Postgres
+├── .gitattributes    # Keeps Unix line endings for files that run on the VMs
 ├── .gitignore        # Files and folders Git should ignore
-├── .squawk.toml      # Squawk lint rule configuration
 ├── CHANGELOG.md      # Release history and notes
 ├── LICENSE           # MIT License
 └── README.md         # Project overview (this file)

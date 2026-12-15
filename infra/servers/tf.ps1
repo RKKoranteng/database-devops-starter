@@ -1,16 +1,16 @@
-# Runs Terraform for one environment (infra/<environment>/) with VirtualBox's VBoxManage on PATH,
-# so you don't have to set it yourself. The VirtualBox provider calls VBoxManage directly and fails
-# if it can't find it.
+# Runs Terraform for one environment (infra/servers/<environment>/) with VirtualBox's VBoxManage on
+# PATH, so you don't have to set it yourself. The VirtualBox provider calls VBoxManage directly and
+# fails if it can't find it.
 # apply and destroy run without asking for confirmation: run plan first to see what will change.
 #
-# Usage, from any folder: .\infra\tf.ps1 <environment> <terraform command and options>
-#   .\infra\tf.ps1 dev init
-#   .\infra\tf.ps1 dev plan
-#   .\infra\tf.ps1 dev apply
-#   .\infra\tf.ps1 dev destroy
+# Usage, from any folder: .\infra\servers\tf.ps1 <environment> <terraform command and options>
+#   .\infra\servers\tf.ps1 dev init
+#   .\infra\servers\tf.ps1 dev plan
+#   .\infra\servers\tf.ps1 dev apply
+#   .\infra\servers\tf.ps1 dev destroy
 
 if ($args.Count -lt 2) {
-    Write-Error "Usage: .\infra\tf.ps1 <environment> <terraform command>, for example: .\infra\tf.ps1 dev apply"
+    Write-Error "Usage: .\infra\servers\tf.ps1 <environment> <terraform command>, for example: .\infra\servers\tf.ps1 dev apply"
     exit 1
 }
 $environment = $args[0]
@@ -18,7 +18,7 @@ $terraformArgs = $args[1..($args.Count - 1)]
 
 $dir = Join-Path $PSScriptRoot $environment
 if (-not (Get-ChildItem -Path $dir -Filter *.tf -ErrorAction SilentlyContinue)) {
-    Write-Error "No Terraform files in infra/$environment. Add that environment's configuration first."
+    Write-Error "No Terraform files in infra/servers/$environment. Add that environment's configuration first."
     exit 1
 }
 

@@ -1,4 +1,4 @@
-# Files in database/ run on Linux (the database VMs), so keep Unix line endings even in a Windows
+# Files in infra/database/ run on Linux (the database VMs), so keep Unix line endings even in a Windows
 # checkout. Windows line endings break bash scripts and end up in generated Postgres config.
-database/** text eol=lf
-database/**/*.ps1 text eol=crlf
+infra/database/** text eol=lf
+infra/database/**/*.ps1 text eol=crlf

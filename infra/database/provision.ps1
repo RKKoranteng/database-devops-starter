@@ -4,9 +4,9 @@
 # The owner password is read from the DB_OWNER_PASSWORD environment variable and sent over SSH's
 # stdin, so it never appears on a command line.
 #
-# Usage (Jenkins provision-vm job, stage 7):
+# Usage (Jenkins provision-vm job, stage 6):
 #   $env:DB_OWNER_PASSWORD = '...'
-#   .\database\provision.ps1 -Environment dev -VmName dev-psql -VmIp 192.168.4.22 -SshUser vagrant -SshKey C:\path\to\key
+#   .\infra\database\provision.ps1 -Environment dev -VmName dev-psql -VmIp 192.168.4.22 -SshUser vagrant -SshKey C:\path\to\key
 param(
     [Parameter(Mandatory)] [string] $Environment,
     [Parameter(Mandatory)] [string] $VmName,
