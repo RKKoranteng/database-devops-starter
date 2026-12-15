@@ -5,6 +5,8 @@
 //   1-5. runs the Terraform in infra/servers/<environment>/: init, validate, plan, apply the saved plan
 //   6.   runs the Ansible playbook in infra/database/ on the new VM, with the environment's
 //        inventory in infra/database/inventories/<environment>/
+//   7.   starts the schema deploy job (deploy-schema.Jenkinsfile) for the same environment.
+//        Only reached if every stage above succeeded.
 //
 // Needs a Windows agent with Terraform and VirtualBox installed. infra/servers/tf.ps1 puts
 // VBoxManage on PATH and runs Terraform without confirmation prompts.
@@ -34,6 +36,9 @@ pipeline {
         // The chosen environment, for the PowerShell steps. Taken from params rather than read as
         // $env:ENVIRONMENT, which Jenkins only sets when the build is started with parameters.
         TARGET_ENV = "${params.ENVIRONMENT}"
+        // Name of the Jenkins job that runs pipelines/jenkins/deploy-schema.Jenkinsfile, as shown in
+        // Jenkins. Change it here if you named the job differently.
+        SCHEMA_JOB = 'deploy-schema'
     }
 
     stages {
@@ -90,6 +95,17 @@ pipeline {
                         exit $LASTEXITCODE
                     '''
                 }
+            }
+        }
+
+        stage('7. Start schema deploy') {
+            steps {
+                // Starts the schema job and doesn't wait for it: this job's result is about the server,
+                // and the schema job's run (with its prod approval) shows under that job.
+                build job: env.SCHEMA_JOB,
+                      parameters: [string(name: 'ENVIRONMENT', value: params.ENVIRONMENT)],
+                      wait: false
+                echo "Started ${env.SCHEMA_JOB} for ${params.ENVIRONMENT}. Follow it under that job."
             }
         }
     }
