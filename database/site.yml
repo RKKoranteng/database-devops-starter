@@ -1,0 +1,12 @@
+# Installs and configures a Postgres instance on the database server for one environment.
+#
+# The environment is picked by the inventory: inventories/dev, inventories/test or inventories/prod.
+# Each holds that environment's server and settings; the install steps live in roles/postgres.
+#
+# Runs on the VM itself (see run-playbook.sh), started by the Jenkins provision-vm job:
+#   sudo DB_OWNER_PASSWORD=... bash run-playbook.sh <environment> <vm_name>
+- name: Provision Postgres
+  hosts: postgres
+  become: true
+  roles:
+    - postgres

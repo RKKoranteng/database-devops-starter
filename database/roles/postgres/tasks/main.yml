@@ -1,0 +1,120 @@
+- name: Check this is the right server for the environment
+  ansible.builtin.assert:
+    that:
+      - target_vm == inventory_hostname
+    fail_msg: >-
+      This VM is '{{ target_vm }}', but the {{ env_name }} inventory is for '{{ inventory_hostname }}'.
+      Refusing to apply {{ env_name }} settings to the wrong server.
+    quiet: true
+
+- name: Check the owner password is set
+  ansible.builtin.assert:
+    that:
+      - postgres_owner_password | length > 0
+    fail_msg: DB_OWNER_PASSWORD is not set. Jenkins sets it from the postgres-{{ env_name }}-owner-password credential.
+    quiet: true
+
+- name: Set the hostname to the VM name
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Resolve the new hostname locally
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1 {{ inventory_hostname }}"
+
+- name: Install prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - acl
+      # Used by the community.postgresql modules below.
+      - python3-psycopg2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Add the PostgreSQL apt signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /etc/apt/keyrings/postgresql.asc
+    mode: "0644"
+
+- name: Add the PostgreSQL apt repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/etc/apt/keyrings/postgresql.asc]
+      https://apt.postgresql.org/pub/repos/apt {{ ansible_facts['distribution_release'] }}-pgdg main
+    filename: pgdg
+    state: present
+
+- name: Install Postgres {{ postgres_version }}
+  ansible.builtin.apt:
+    name: postgresql-{{ postgres_version }}
+    state: present
+    update_cache: true
+
+- name: Write the server settings
+  ansible.builtin.template:
+    src: postgresql.conf.j2
+    dest: /etc/postgresql/{{ postgres_version }}/main/conf.d/90-ansible.conf
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart postgres
+
+- name: Allow the owner to connect from the allowed networks
+  ansible.builtin.blockinfile:
+    path: /etc/postgresql/{{ postgres_version }}/main/pg_hba.conf
+    marker: "# {mark} ANSIBLE MANAGED: {{ env_name }} application access"
+    block: |
+      {% for cidr in postgres_allowed_cidrs %}
+      host    {{ postgres_db_name }}    {{ postgres_db_owner }}    {{ cidr }}    scram-sha-256
+      {% endfor %}
+  notify: Reload postgres
+
+- name: Start Postgres and start it on boot
+  ansible.builtin.service:
+    name: postgresql@{{ postgres_version }}-main
+    state: started
+    enabled: true
+
+# Apply config changes now, before creating the role and database.
+- name: Apply pending restarts and reloads
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the owner role
+  community.postgresql.postgresql_user:
+    name: "{{ postgres_db_owner }}"
+    password: "{{ postgres_owner_password }}"
+    login_unix_socket: /var/run/postgresql
+  become_user: postgres
+  no_log: true
+
+- name: Create the application database
+  community.postgresql.postgresql_db:
+    name: "{{ postgres_db_name }}"
+    owner: "{{ postgres_db_owner }}"
+    login_unix_socket: /var/run/postgresql
+  become_user: postgres
+
+- name: Check the owner can log in over the network
+  ansible.builtin.command:
+    argv:
+      - psql
+      - --host=127.0.0.1
+      - --username={{ postgres_db_owner }}
+      - --dbname={{ postgres_db_name }}
+      - --tuples-only
+      - --no-align
+      - --command=SELECT current_user || ' connected to ' || current_database() || ' on ' || split_part(version(), ',', 1)
+  environment:
+    PGPASSWORD: "{{ postgres_owner_password }}"
+  register: connection_check
+  changed_when: false
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: "{{ connection_check.stdout }}"

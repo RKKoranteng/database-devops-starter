@@ -1,0 +1,13 @@
+# Postgres settings for test. See roles/postgres/defaults/main.yml for what each one does.
+env_name: test
+
+postgres_version: 16
+postgres_max_connections: 100
+postgres_shared_buffers: 256MB
+
+# Networks allowed to connect to the application database as its owner.
+postgres_allowed_cidrs:
+  - 192.168.4.0/24
+
+postgres_db_name: app_db
+postgres_db_owner: app_user

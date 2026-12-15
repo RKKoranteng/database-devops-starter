@@ -1,0 +1,26 @@
+# Defaults for the postgres role. Each environment overrides these in
+# inventories/<environment>/group_vars/postgres.yml.
+
+# Environment name, shown in the managed config file.
+env_name: unset
+
+# Major version, installed from the PostgreSQL project's apt repository (apt.postgresql.org).
+postgres_version: 16
+
+# Server settings, written to conf.d/90-ansible.conf.
+postgres_listen_addresses: "*"
+postgres_max_connections: 100
+postgres_shared_buffers: 128MB
+
+# Networks allowed to connect to postgres_db_name as postgres_db_owner (added to pg_hba.conf).
+postgres_allowed_cidrs: []
+
+# Application database and the login role that owns it.
+postgres_db_name: app_db
+postgres_db_owner: app_user
+# Read from the DB_OWNER_PASSWORD environment variable, so it never sits in the repo or on a command line.
+postgres_owner_password: "{{ lookup('ansible.builtin.env', 'DB_OWNER_PASSWORD') }}"
+
+# Name of the VM the playbook is running on, passed in by run-playbook.sh. Checked against the
+# inventory so one environment's settings are never applied to another environment's server.
+target_vm: ""
