@@ -23,11 +23,15 @@ if (-not $env:DB_OWNER_PASSWORD) {
 # Windows OpenSSH refuses a private key that other users can read.
 icacls $SshKey /inheritance:r /grant:r "$($env:USERNAME):R" | Out-Null
 
-# The VMs are rebuilt with new host keys, so don't pin them in known_hosts.
+# The VMs are rebuilt with new host keys, so don't pin them in your known_hosts: use a throwaway
+# file instead, emptied on every run. (UserKnownHostsFile=NUL can create a real file named NUL in
+# the current folder.)
+$knownHosts = Join-Path $env:TEMP "provision-vm-known-hosts"
+Set-Content -Path $knownHosts -Value $null
 $sshOptions = @(
     "-i", $SshKey,
     "-o", "StrictHostKeyChecking=no",
-    "-o", "UserKnownHostsFile=NUL",
+    "-o", "UserKnownHostsFile=$knownHosts",
     "-o", "LogLevel=ERROR",
     "-o", "BatchMode=yes",
     "-o", "ConnectTimeout=10"
