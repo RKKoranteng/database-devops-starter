@@ -15,7 +15,7 @@ A starter template for DBA teams who want to ship database changes the same way 
 
 On the development tools machine, install:
 
-- [Jenkins](https://www.jenkins.io/download/), running as your own Windows user rather than LocalSystem, so it can find the tools below
+- [Jenkins](https://www.jenkins.io/download/), if on  Windows run as your own Windows user rather than LocalSystem, so it can find the tools below
 - [VirtualBox](https://www.virtualbox.org/)
 - [Terraform](https://developer.hashicorp.com/terraform/install)
 - [Liquibase](https://www.liquibase.com/download)
