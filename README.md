@@ -18,7 +18,8 @@ On the development tools machine, install:
 - [Jenkins](https://www.jenkins.io/download/), running as your own Windows user rather than LocalSystem, so it can find the tools below
 - [VirtualBox](https://www.virtualbox.org/)
 - [Terraform](https://developer.hashicorp.com/terraform/install)
-- [Liquibase](https://www.liquibase.com/download), plus the [Postgres JDBC driver](https://jdbc.postgresql.org/download/) jar copied into Liquibase's `lib` folder
+- [Liquibase](https://www.liquibase.com/download)
+- [Postgres JDBC driver](https://jdbc.postgresql.org/download/) jar copied into Liquibase's `lib` folder
 - [Git](https://git-scm.com/download/), which includes Git Bash if on Windows
 
 ### 2. Make the repo yours
