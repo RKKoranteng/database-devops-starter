@@ -7,3 +7,5 @@ The **Provision On-prem PostgreSQL** job ([provision-vm.Jenkinsfile](../pipeline
 1. Starts the schema deploy job for the same environment, only if everything above succeeded.
 
 Running it again on an environment that's already built changes nothing that is already correct.
+
+![jenkins-env-build](../assets/jenkins-env-build.png)
