@@ -2,6 +2,8 @@
 
 ```
 database-devops-starter/
+├── assets/                             # Images used in the docs
+│   └── jenkins-pipeline-dashboard.png  # Screenshot of the Jenkins pipeline, shown in the README
 ├── docs/                               # Guides
 │   ├── README.md                       # How to add, disable or change lint rules
 │   └── repo-structure.md               # This file
