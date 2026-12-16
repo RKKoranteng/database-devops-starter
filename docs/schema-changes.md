@@ -14,6 +14,8 @@ The **Deploy PostgreSQL Schema** job ([deploy-schema.Jenkinsfile](pipelines/jenk
 
 It starts automatically after a successful provisioning run, or by hand with *Build with Parameters*. Each stage waits for the one before it, so nothing reaches the environment's database until the change has passed lint and been tested on a throwaway one:
 
+![jenkins-deploy-schema](../assets/jenkins-deploy-schema.png)
+
 ```
 Check tools ──► Checks (side by side) ──► Show pending ──► Preview SQL ──► Approve ──► Update ──► Show history
                 ├─ Lint SQL                  changes                        (prod
