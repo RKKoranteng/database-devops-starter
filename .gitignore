@@ -13,3 +13,7 @@
 crash.log
 tfplan
 *.box
+
+# earlier code snippets that are no longer needed, butkept for reference (no longer runs)
+*archive/*
+archive/
