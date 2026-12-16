@@ -1,5 +1,7 @@
 # database-devops-starter
 
+![jenkins-pipeline-dashboard](assets/jenkins-pipeline-dashboard.png)
+
 A starter template for DBA teams who want to ship database changes the same way developers ship code: small, frequent, tested and automated. It provides Jenkins pipelines that build database servers and then lint, test and deploy schema changes to them, so DBAs can move from gatekeepers to enablers who help developers deliver faster and keep the user experience great. Upcoming features are listed in [ROADMAP.md](ROADMAP.md)
 
 - [Repository structure](docs/repo-structure.md)
